@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import axios from "axios"
+
+import api from "./services/api"
 
 import "./App.css"
 
@@ -7,15 +8,24 @@ function App() {
   const [message, setMessage] = useState("")
   const [prediction, setPrediction] = useState("")
   const [history, setHistory] = useState([])
+  const [metrics, setMetrics] = useState(null)
   const [loading, setLoading] = useState(false)
 
   const fetchHistory = async () => {
     try {
-      const response = await axios.get(
-        "http://127.0.0.1:8000/history"
-      )
+      const response = await api.get("/history")
 
       setHistory(response.data)
+    } catch (error) {
+      console.log(error)
+    }
+  }
+
+  const fetchMetrics = async () => {
+    try {
+      const response = await api.get("/metrics")
+
+      setMetrics(response.data)
     } catch (error) {
       console.log(error)
     }
@@ -27,6 +37,7 @@ function App() {
 
   useEffect(() => {
     fetchHistory()
+    fetchMetrics()
   }, [])
 
   const handlePrediction = async () => {
@@ -37,8 +48,8 @@ function App() {
     try {
       setLoading(true)
 
-      const response = await axios.post(
-        "http://127.0.0.1:8000/predict",
+      const response = await api.post(
+        "/predict",
         {
           message: message
         }
@@ -58,9 +69,7 @@ function App() {
 
   const handleClearHistory = async () => {
     try {
-      await axios.delete(
-        "http://127.0.0.1:8000/history"
-      )
+      await api.delete("/history")
 
       setHistory([])
       setPrediction("")
@@ -98,6 +107,60 @@ function App() {
             }
           >
             <h2>{prediction}</h2>
+          </div>
+        )}
+
+        {metrics && (
+          <div className="metrics-section">
+            <h3>Model Performance</h3>
+
+            <div className="metrics-grid">
+              <div className="metric-card">
+                <h4>Best Model</h4>
+                <p>{metrics.best_model}</p>
+              </div>
+
+              <div className="metric-card">
+                <h4>Best F1 Score</h4>
+                <p>{metrics.best_f1_score}</p>
+              </div>
+
+              <div className="metric-card">
+                <h4>Total Records</h4>
+                <p>{metrics.total_records}</p>
+              </div>
+
+              <div className="metric-card">
+                <h4>Training Records</h4>
+                <p>{metrics.training_records}</p>
+              </div>
+            </div>
+
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1 Score</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {metrics.results.map((item) => (
+                    <tr key={item.model}>
+                      <td>{item.model}</td>
+                      <td>{item.accuracy}</td>
+                      <td>{item.precision}</td>
+                      <td>{item.recall}</td>
+                      <td>{item.f1_score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
