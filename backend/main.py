@@ -50,6 +50,13 @@ def clean_text(text):
     return text
 
 
+def format_prediction(prediction):
+    if prediction == "ham":
+        return "not spam"
+
+    return prediction
+
+
 @app.get("/")
 def home():
     return {"message": "AI-Based Intelligent Spam Detection API is running"}
@@ -61,7 +68,9 @@ def predict_spam(data: MessageRequest, database: Session = Depends(get_database)
 
     message_vector = vectorizer.transform([cleaned_message])
 
-    prediction = model.predict(message_vector)[0]
+    model_prediction = model.predict(message_vector)[0]
+
+    prediction = format_prediction(model_prediction)
 
     record = PredictionHistory(
         message=data.message,
@@ -102,3 +111,36 @@ def get_model_metrics():
         metrics = json.load(file)
 
     return metrics
+
+
+@app.get("/analytics")
+def get_prediction_analytics(database: Session = Depends(get_database)):
+    total_predictions = database.query(PredictionHistory).count()
+
+    spam_count = database.query(PredictionHistory).filter(
+        PredictionHistory.prediction == "spam"
+    ).count()
+
+    safe_count = database.query(PredictionHistory).filter(
+        PredictionHistory.prediction == "not spam"
+    ).count()
+
+    if total_predictions > 0:
+        spam_percentage = round((spam_count / total_predictions) * 100, 2)
+        safe_percentage = round((safe_count / total_predictions) * 100, 2)
+    else:
+        spam_percentage = 0
+        safe_percentage = 0
+
+    latest_prediction = database.query(PredictionHistory).order_by(
+        PredictionHistory.id.desc()
+    ).first()
+
+    return {
+        "total_predictions": total_predictions,
+        "spam_count": spam_count,
+        "safe_count": safe_count,
+        "spam_percentage": spam_percentage,
+        "safe_percentage": safe_percentage,
+        "latest_prediction": latest_prediction.prediction if latest_prediction else None
+    }
