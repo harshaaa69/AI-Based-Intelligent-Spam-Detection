@@ -1,10 +1,14 @@
-from fastapi import FastAPI, Depends  # type: ignore
-from fastapi.middleware.cors import CORSMiddleware  # type: ignore
-from pydantic import BaseModel # type: ignore
-from sqlalchemy.orm import Session # type: ignore
-import joblib # type: ignore
+import re
+import string
 
-from database import SessionLocal, PredictionHistory
+import joblib
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from database import PredictionHistory, SessionLocal
+
 
 app = FastAPI(title="AI-Based Intelligent Spam Detection")
 
@@ -19,40 +23,73 @@ app.add_middleware(
 model = joblib.load("spam_model.pkl")
 vectorizer = joblib.load("vectorizer.pkl")
 
-class MessageInput(BaseModel):
+
+class MessageRequest(BaseModel):
     message: str
 
-def get_db():
-    db = SessionLocal()
+
+def get_database():
+    database = SessionLocal()
+
     try:
-        yield db
+        yield database
     finally:
-        db.close()
+        database.close()
+
+
+def clean_text(text):
+    text = text.lower()
+
+    text = text.translate(
+        str.maketrans("", "", string.punctuation)
+    )
+
+    text = re.sub(r"\s+", " ", text).strip()
+
+    return text
+
 
 @app.get("/")
 def home():
     return {"message": "AI-Based Intelligent Spam Detection API is running"}
 
-@app.post("/predict")
-def predict_spam(data: MessageInput, db: Session = Depends(get_db)):
-    transformed_text = vectorizer.transform([data.message])
-    prediction = model.predict(transformed_text)[0]
 
-    history = PredictionHistory(
+@app.post("/predict")
+def predict_spam(data: MessageRequest, database: Session = Depends(get_database)):
+    cleaned_message = clean_text(data.message)
+
+    message_vector = vectorizer.transform([cleaned_message])
+
+    prediction = model.predict(message_vector)[0]
+
+    record = PredictionHistory(
         message=data.message,
         prediction=prediction
     )
 
-    db.add(history)
-    db.commit()
-    db.refresh(history)
+    database.add(record)
+    database.commit()
+    database.refresh(record)
 
     return {
         "message": data.message,
         "prediction": prediction
     }
 
+
 @app.get("/history")
-def get_history(db: Session = Depends(get_db)):
-    records = db.query(PredictionHistory).order_by(PredictionHistory.id.desc()).all()
-    return records
+def get_prediction_history(database: Session = Depends(get_database)):
+    history = database.query(PredictionHistory).order_by(PredictionHistory.id.desc()).all()
+
+    return history
+
+
+@app.delete("/history")
+def clear_prediction_history(database: Session = Depends(get_database)):
+    database.query(PredictionHistory).delete()
+
+    database.commit()
+
+    return {
+        "message": "History cleared successfully"
+    }
