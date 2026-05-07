@@ -75,10 +75,10 @@ best_f1_score = 0
 
 print("\nModel Training Results\n")
 
-for model_name, model in models.items():
-    model.fit(x_train_vectorized, y_train)
+for model_name, current_model in models.items():
+    current_model.fit(x_train_vectorized, y_train)
 
-    predictions = model.predict(x_test_vectorized)
+    predictions = current_model.predict(x_test_vectorized)
 
     accuracy = accuracy_score(y_test, predictions)
     precision = precision_score(
@@ -116,7 +116,7 @@ for model_name, model in models.items():
 
     if f1 > best_f1_score:
         best_f1_score = f1
-        best_model = model
+        best_model = current_model
         best_model_name = model_name
 
 training_report = {
@@ -128,10 +128,10 @@ training_report = {
     "results": results
 }
 
-joblib.dump(best_model, "spam_model.pkl")
-joblib.dump(vectorizer, "vectorizer.pkl")
+joblib.dump(best_model, "models/spam_model.pkl")
+joblib.dump(vectorizer, "models/vectorizer.pkl")
 
-with open("model_metrics.json", "w") as file:
+with open("reports/model_metrics.json", "w") as file:
     json.dump(training_report, file, indent=4)
 
 print(f"\nBest Model Saved: {best_model_name}")

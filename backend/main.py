@@ -21,8 +21,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-model = joblib.load("spam_model.pkl")
-vectorizer = joblib.load("vectorizer.pkl")
+model = joblib.load("models/spam_model.pkl")
+vectorizer = joblib.load("models/vectorizer.pkl")
 
 
 class MessageRequest(BaseModel):
@@ -98,7 +98,7 @@ def clear_prediction_history(database: Session = Depends(get_database)):
 
 @app.get("/metrics")
 def get_model_metrics():
-    with open("model_metrics.json", "r") as file:
+    with open("reports/model_metrics.json", "r") as file:
         metrics = json.load(file)
 
     return metrics
