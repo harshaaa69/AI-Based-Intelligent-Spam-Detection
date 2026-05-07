@@ -1,0 +1,30 @@
+{
+    "best_model": "Linear SVM",
+    "best_f1_score": 0.95,
+    "total_records": 5572,
+    "training_records": 4457,
+    "testing_records": 1115,
+    "results": [
+        {
+            "model": "Naive Bayes",
+            "accuracy": 0.97,
+            "precision": 0.99,
+            "recall": 0.75,
+            "f1_score": 0.85
+        },
+        {
+            "model": "Logistic Regression",
+            "accuracy": 0.97,
+            "precision": 0.99,
+            "recall": 0.77,
+            "f1_score": 0.86
+        },
+        {
+            "model": "Linear SVM",
+            "accuracy": 0.99,
+            "precision": 0.99,
+            "recall": 0.91,
+            "f1_score": 0.95
+        }
+    ]
+}

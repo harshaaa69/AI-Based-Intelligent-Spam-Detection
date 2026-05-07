@@ -1,89 +1,139 @@
+import json
+import re
+import string
+
 import joblib
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import MultinomialNB
+from sklearn.svm import LinearSVC
 
 
-messages = [
-    "Congratulations you have won a free iPhone",
-    "Claim your lottery reward now",
-    "Win money instantly by clicking here",
-    "Urgent offer available only today",
-    "Get free cash reward now",
-    "Exclusive deal click the link now",
-    "You are selected for a free vacation",
-    "Claim your free gift card",
-    "Free entry in a weekly competition",
-    "Earn money quickly from home",
-    "Limited time offer claim now",
-    "Click here to win exciting prizes",
-    "Your account has won a reward",
-    "Free recharge available today",
-    "You have been selected as a winner",
-    "Meeting is scheduled tomorrow",
-    "Please submit your assignment",
-    "Can we discuss the project today",
-    "Let us meet after lunch",
-    "Your notes are ready for review",
-    "Hello how are you doing",
-    "Please call me when free",
-    "Project presentation starts at 10 AM",
-    "The class is postponed today",
-    "Your order has been delivered",
-    "Can you send the report",
-    "Happy birthday have a great day",
-    "Lunch meeting confirmed",
-    "The interview is scheduled for tomorrow",
-    "Team meeting link has been shared"
-]
+def clean_text(text):
+    text = str(text).lower()
 
-labels = [
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam",
-    "not spam"
-]
+    text = text.translate(
+        str.maketrans("", "", string.punctuation)
+    )
 
-data = pd.DataFrame({
-    "message": messages,
-    "label": labels
-})
+    text = re.sub(r"\s+", " ", text).strip()
 
-vectorizer = TfidfVectorizer()
+    return text
 
-features = vectorizer.fit_transform(data["message"])
 
-model = MultinomialNB()
+data = pd.read_csv(
+    "data/spam.csv",
+    encoding="latin-1"
+)
 
-model.fit(features, data["label"])
+data = data.rename(
+    columns={
+        "v1": "label",
+        "v2": "message"
+    }
+)
 
-joblib.dump(model, "spam_model.pkl")
+data = data[["label", "message"]]
+
+data = data.dropna()
+
+data["message"] = data["message"].apply(clean_text)
+
+features = data["message"]
+labels = data["label"]
+
+x_train, x_test, y_train, y_test = train_test_split(
+    features,
+    labels,
+    test_size=0.2,
+    random_state=42,
+    stratify=labels
+)
+
+vectorizer = TfidfVectorizer(
+    stop_words="english",
+    ngram_range=(1, 2),
+    max_features=5000
+)
+
+x_train_vectorized = vectorizer.fit_transform(x_train)
+x_test_vectorized = vectorizer.transform(x_test)
+
+models = {
+    "Naive Bayes": MultinomialNB(),
+    "Logistic Regression": LogisticRegression(max_iter=1000),
+    "Linear SVM": LinearSVC()
+}
+
+results = []
+best_model = None
+best_model_name = ""
+best_f1_score = 0
+
+print("\nModel Training Results\n")
+
+for model_name, model in models.items():
+    model.fit(x_train_vectorized, y_train)
+
+    predictions = model.predict(x_test_vectorized)
+
+    accuracy = accuracy_score(y_test, predictions)
+    precision = precision_score(
+        y_test,
+        predictions,
+        pos_label="spam"
+    )
+    recall = recall_score(
+        y_test,
+        predictions,
+        pos_label="spam"
+    )
+    f1 = f1_score(
+        y_test,
+        predictions,
+        pos_label="spam"
+    )
+
+    result = {
+        "model": model_name,
+        "accuracy": round(accuracy, 2),
+        "precision": round(precision, 2),
+        "recall": round(recall, 2),
+        "f1_score": round(f1, 2)
+    }
+
+    results.append(result)
+
+    print(model_name)
+    print(f"Accuracy  : {accuracy:.2f}")
+    print(f"Precision : {precision:.2f}")
+    print(f"Recall    : {recall:.2f}")
+    print(f"F1 Score  : {f1:.2f}")
+    print("-" * 30)
+
+    if f1 > best_f1_score:
+        best_f1_score = f1
+        best_model = model
+        best_model_name = model_name
+
+training_report = {
+    "best_model": best_model_name,
+    "best_f1_score": round(best_f1_score, 2),
+    "total_records": int(len(data)),
+    "training_records": int(len(x_train)),
+    "testing_records": int(len(x_test)),
+    "results": results
+}
+
+joblib.dump(best_model, "spam_model.pkl")
 joblib.dump(vectorizer, "vectorizer.pkl")
 
-print("Model trained successfully")
+with open("model_metrics.json", "w") as file:
+    json.dump(training_report, file, indent=4)
+
+print(f"\nBest Model Saved: {best_model_name}")
+print(f"Best F1 Score   : {best_f1_score:.2f}")
+print("\nModel metrics saved successfully")

@@ -1,3 +1,4 @@
+import json
 import re
 import string
 
@@ -93,3 +94,11 @@ def clear_prediction_history(database: Session = Depends(get_database)):
     return {
         "message": "History cleared successfully"
     }
+
+
+@app.get("/metrics")
+def get_model_metrics():
+    with open("model_metrics.json", "r") as file:
+        metrics = json.load(file)
+
+    return metrics
