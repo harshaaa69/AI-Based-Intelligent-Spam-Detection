@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react"
 
+import {
+  Bar,
+  BarChart,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from "recharts"
+
+import { saveAs } from "file-saver"
+
 import api from "./services/api"
 
 import "./App.css"
@@ -13,11 +27,13 @@ function App() {
   const [searchText, setSearchText] = useState("")
   const [filterType, setFilterType] = useState("all")
   const [loading, setLoading] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+
+  const itemsPerPage = 5
 
   const fetchHistory = async () => {
     try {
       const response = await api.get("/history")
-
       setHistory(response.data)
     } catch (error) {
       console.log(error)
@@ -27,7 +43,6 @@ function App() {
   const fetchMetrics = async () => {
     try {
       const response = await api.get("/metrics")
-
       setMetrics(response.data)
     } catch (error) {
       console.log(error)
@@ -37,7 +52,6 @@ function App() {
   const fetchAnalytics = async () => {
     try {
       const response = await api.get("/analytics")
-
       setAnalytics(response.data)
     } catch (error) {
       console.log(error)
@@ -59,11 +73,24 @@ function App() {
     return matchesSearch && matchesFilter
   })
 
+  const totalPages = Math.ceil(filteredHistory.length / itemsPerPage)
+
+  const startIndex = (currentPage - 1) * itemsPerPage
+
+  const paginatedHistory = filteredHistory.slice(
+    startIndex,
+    startIndex + itemsPerPage
+  )
+
   useEffect(() => {
     fetchHistory()
     fetchMetrics()
     fetchAnalytics()
   }, [])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchText, filterType])
 
   const handlePrediction = async () => {
     if (!message.trim()) {
@@ -81,8 +108,8 @@ function App() {
       )
 
       setPrediction(response.data.prediction)
-
       setMessage("")
+      setCurrentPage(1)
 
       fetchHistory()
       fetchAnalytics()
@@ -101,12 +128,73 @@ function App() {
       setPrediction("")
       setSearchText("")
       setFilterType("all")
+      setCurrentPage(1)
 
       fetchAnalytics()
     } catch (error) {
       console.log(error)
     }
   }
+
+  const handleExportCSV = () => {
+    if (history.length === 0) {
+      return
+    }
+
+    const headers = [
+      "Message",
+      "Prediction",
+      "Date"
+    ]
+
+    const rows = history.map((item) => [
+      `"${item.message.replace(/"/g, '""')}"`,
+      item.prediction,
+      formatDateTime(item.created_at)
+    ])
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) => row.join(","))
+    ].join("\n")
+
+    const blob = new Blob(
+      [csvContent],
+      {
+        type: "text/csv;charset=utf-8;"
+      }
+    )
+
+    saveAs(blob, "prediction_history.csv")
+  }
+
+  const pieData = analytics
+    ? [
+        {
+          name: "Spam",
+          value: analytics.spam_count
+        },
+        {
+          name: "Safe",
+          value: analytics.safe_count
+        }
+      ]
+    : []
+
+  const barData = analytics
+    ? [
+        {
+          name: "Spam",
+          value: analytics.spam_count
+        },
+        {
+          name: "Safe",
+          value: analytics.safe_count
+        }
+      ]
+    : []
+
+  const chartColors = ["#dc2626", "#16a34a"]
 
   return (
     <div className="container">
@@ -163,6 +251,53 @@ function App() {
               <div className="analytics-card">
                 <h4>Spam Rate</h4>
                 <p>{analytics.spam_percentage}%</p>
+              </div>
+            </div>
+
+            <div className="charts-grid">
+              <div className="chart-card">
+                <h4>Spam vs Safe Distribution</h4>
+
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      outerRadius={100}
+                      label
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={chartColors[index % chartColors.length]}
+                        />
+                      ))}
+                    </Pie>
+
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="chart-card">
+                <h4>Prediction Comparison</h4>
+
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={barData}>
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <Tooltip />
+
+                    <Bar dataKey="value">
+                      {barData.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={chartColors[index % chartColors.length]}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
           </div>
@@ -251,14 +386,25 @@ function App() {
         <div className="history-header">
           <h3>Prediction History</h3>
 
-          {history.length > 0 && (
-            <button
-              className="clear-button"
-              onClick={handleClearHistory}
-            >
-              Clear History
-            </button>
-          )}
+          <div className="history-buttons">
+            {history.length > 0 && (
+              <>
+                <button
+                  className="export-button"
+                  onClick={handleExportCSV}
+                >
+                  Export CSV
+                </button>
+
+                <button
+                  className="clear-button"
+                  onClick={handleClearHistory}
+                >
+                  Clear History
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="history-controls">
@@ -285,7 +431,7 @@ function App() {
               No prediction history available
             </div>
           ) : (
-            filteredHistory.map((item) => (
+            paginatedHistory.map((item) => (
               <div className="history-card" key={item.id}>
                 <p>{item.message}</p>
 
@@ -306,6 +452,30 @@ function App() {
             ))
           )}
         </div>
+
+        {filteredHistory.length > 0 && (
+          <div className="pagination">
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(currentPage - 1)}
+              className="pagination-button"
+            >
+              Previous
+            </button>
+
+            <span className="page-info">
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <button
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(currentPage + 1)}
+              className="pagination-button"
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
