@@ -1,6 +1,4 @@
 import json
-import re
-import string
 
 import joblib
 from fastapi import Depends, FastAPI, HTTPException
@@ -21,8 +19,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-model = joblib.load("models/spam_model.pkl")
-vectorizer = joblib.load("models/vectorizer.pkl")
+model = joblib.load("models/spam_classifier.pkl")
 
 
 class MessageRequest(BaseModel):
@@ -36,18 +33,6 @@ def get_database():
         yield database
     finally:
         database.close()
-
-
-def clean_text(text):
-    text = text.lower()
-
-    text = text.translate(
-        str.maketrans("", "", string.punctuation)
-    )
-
-    text = re.sub(r"\s+", " ", text).strip()
-
-    return text
 
 
 def format_prediction(prediction):
@@ -83,19 +68,9 @@ def predict_spam(
             detail="Message exceeds maximum length"
         )
 
-    cleaned_message = clean_text(message)
+    model_prediction = model.predict([message])[0]
 
-    message_vector = vectorizer.transform(
-        [cleaned_message]
-    )
-
-    model_prediction = model.predict(
-        message_vector
-    )[0]
-
-    prediction = format_prediction(
-        model_prediction
-    )
+    prediction = format_prediction(model_prediction)
 
     record = PredictionHistory(
         message=message,
@@ -103,9 +78,7 @@ def predict_spam(
     )
 
     database.add(record)
-
     database.commit()
-
     database.refresh(record)
 
     return {
@@ -144,10 +117,7 @@ def clear_prediction_history(
 
 @app.get("/metrics")
 def get_model_metrics():
-    with open(
-        "reports/model_metrics.json",
-        "r"
-    ) as file:
+    with open("reports/model_metrics.json", "r") as file:
         metrics = json.load(file)
 
     return metrics
