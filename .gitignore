@@ -1,12 +1,30 @@
+# Backend
+
 backend/venv/
+backend/.env
+
 backend/__pycache__/
 backend/*/__pycache__/
-backend/.env
+
+
+# Frontend
 
 frontend/node_modules/
 frontend/dist/
-frontend/.env
 frontend/.vite/
+frontend/.env
+
+# VS Code
+
+.vscode/
+
+# macOS
+
 
 .DS_Store
-.vscode/
+
+# Python
+
+*.pyc
+*.pyo
+*.pyd
