@@ -382,4 +382,18 @@ th {
   .pagination-button {
     width: 100%;
   }
+  .error-message {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+button:disabled {
+  background: #cbd5e1;
+  cursor: not-allowed;
+}
 }

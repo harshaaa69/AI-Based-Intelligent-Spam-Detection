@@ -3,7 +3,7 @@ import re
 import string
 
 import joblib
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -59,44 +59,81 @@ def format_prediction(prediction):
 
 @app.get("/")
 def home():
-    return {"message": "AI-Based Intelligent Spam Detection API is running"}
+    return {
+        "message": "AI-Based Intelligent Spam Detection API is running"
+    }
 
 
 @app.post("/predict")
-def predict_spam(data: MessageRequest, database: Session = Depends(get_database)):
-    cleaned_message = clean_text(data.message)
+def predict_spam(
+    data: MessageRequest,
+    database: Session = Depends(get_database)
+):
+    message = data.message.strip()
 
-    message_vector = vectorizer.transform([cleaned_message])
+    if not message:
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty"
+        )
 
-    model_prediction = model.predict(message_vector)[0]
+    if len(message) > 300:
+        raise HTTPException(
+            status_code=400,
+            detail="Message exceeds maximum length"
+        )
 
-    prediction = format_prediction(model_prediction)
+    cleaned_message = clean_text(message)
+
+    message_vector = vectorizer.transform(
+        [cleaned_message]
+    )
+
+    model_prediction = model.predict(
+        message_vector
+    )[0]
+
+    prediction = format_prediction(
+        model_prediction
+    )
 
     record = PredictionHistory(
-        message=data.message,
+        message=message,
         prediction=prediction
     )
 
     database.add(record)
+
     database.commit()
+
     database.refresh(record)
 
     return {
-        "message": data.message,
+        "message": message,
         "prediction": prediction
     }
 
 
 @app.get("/history")
-def get_prediction_history(database: Session = Depends(get_database)):
-    history = database.query(PredictionHistory).order_by(PredictionHistory.id.desc()).all()
+def get_prediction_history(
+    database: Session = Depends(get_database)
+):
+    history = database.query(
+        PredictionHistory
+    ).order_by(
+        PredictionHistory.id.desc()
+    ).all()
 
     return history
 
 
 @app.delete("/history")
-def clear_prediction_history(database: Session = Depends(get_database)):
-    database.query(PredictionHistory).delete()
+def clear_prediction_history(
+    database: Session = Depends(get_database)
+):
+    database.query(
+        PredictionHistory
+    ).delete()
 
     database.commit()
 
@@ -107,32 +144,52 @@ def clear_prediction_history(database: Session = Depends(get_database)):
 
 @app.get("/metrics")
 def get_model_metrics():
-    with open("reports/model_metrics.json", "r") as file:
+    with open(
+        "reports/model_metrics.json",
+        "r"
+    ) as file:
         metrics = json.load(file)
 
     return metrics
 
 
 @app.get("/analytics")
-def get_prediction_analytics(database: Session = Depends(get_database)):
-    total_predictions = database.query(PredictionHistory).count()
+def get_prediction_analytics(
+    database: Session = Depends(get_database)
+):
+    total_predictions = database.query(
+        PredictionHistory
+    ).count()
 
-    spam_count = database.query(PredictionHistory).filter(
+    spam_count = database.query(
+        PredictionHistory
+    ).filter(
         PredictionHistory.prediction == "spam"
     ).count()
 
-    safe_count = database.query(PredictionHistory).filter(
+    safe_count = database.query(
+        PredictionHistory
+    ).filter(
         PredictionHistory.prediction == "not spam"
     ).count()
 
     if total_predictions > 0:
-        spam_percentage = round((spam_count / total_predictions) * 100, 2)
-        safe_percentage = round((safe_count / total_predictions) * 100, 2)
+        spam_percentage = round(
+            (spam_count / total_predictions) * 100,
+            2
+        )
+
+        safe_percentage = round(
+            (safe_count / total_predictions) * 100,
+            2
+        )
     else:
         spam_percentage = 0
         safe_percentage = 0
 
-    latest_prediction = database.query(PredictionHistory).order_by(
+    latest_prediction = database.query(
+        PredictionHistory
+    ).order_by(
         PredictionHistory.id.desc()
     ).first()
 
@@ -142,5 +199,8 @@ def get_prediction_analytics(database: Session = Depends(get_database)):
         "safe_count": safe_count,
         "spam_percentage": spam_percentage,
         "safe_percentage": safe_percentage,
-        "latest_prediction": latest_prediction.prediction if latest_prediction else None
+        "latest_prediction":
+            latest_prediction.prediction
+            if latest_prediction
+            else None
     }

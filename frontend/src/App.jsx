@@ -27,6 +27,7 @@ function App() {
   const [searchText, setSearchText] = useState("")
   const [filterType, setFilterType] = useState("all")
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
 
   const itemsPerPage = 5
@@ -93,7 +94,15 @@ function App() {
   }, [searchText, filterType])
 
   const handlePrediction = async () => {
+    setError("")
+
     if (!message.trim()) {
+      setError("Please enter a message before checking.")
+      return
+    }
+
+    if (message.trim().length > 300) {
+      setError("Message should not exceed 300 characters.")
       return
     }
 
@@ -114,7 +123,11 @@ function App() {
       fetchHistory()
       fetchAnalytics()
     } catch (error) {
-      console.log(error)
+      const errorMessage =
+        error.response?.data?.detail ||
+        "Something went wrong. Please try again."
+
+      setError(errorMessage)
     } finally {
       setLoading(false)
     }
@@ -205,14 +218,26 @@ function App() {
           placeholder="Enter your message"
           value={message}
           maxLength={300}
-          onChange={(event) => setMessage(event.target.value)}
+          onChange={(event) => {
+            setMessage(event.target.value)
+            setError("")
+          }}
         />
 
         <div className="message-info">
           <span>{message.length}/300</span>
         </div>
 
-        <button onClick={handlePrediction}>
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
+
+        <button
+          onClick={handlePrediction}
+          disabled={loading}
+        >
           {loading ? "Checking..." : "Check Message"}
         </button>
 
