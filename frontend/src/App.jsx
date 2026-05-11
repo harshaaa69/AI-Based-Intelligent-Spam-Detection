@@ -91,7 +91,7 @@ function App() {
             <h2>Prediction Insights</h2>
 
             <p>
-              Monitor prediction trends, spam distribution,
+              Monitor prediction trends, spam distribution
               and message classification statistics through
               real-time visual analytics.
             </p>
@@ -108,7 +108,7 @@ function App() {
 
             <p>
               Compare trained models using evaluation metrics
-              such as accuracy, precision, recall, F1 score,
+              such as accuracy, precision, recall, F1 score
               and confusion matrix values.
             </p>
           </div>
@@ -126,7 +126,7 @@ function App() {
             <h2>Prediction History</h2>
 
             <p>
-              Search, filter, manage, and export stored
+              Search, filter, manage and export stored
               prediction records maintained within the
               SQLite database.
             </p>

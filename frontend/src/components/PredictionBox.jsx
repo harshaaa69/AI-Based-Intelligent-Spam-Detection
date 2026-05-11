@@ -16,8 +16,8 @@ function PredictionBox({ onPredictionComplete }) {
       return
     }
 
-    if (message.trim().length > 300) {
-      setError("Message should not exceed 300 characters.")
+    if (message.trim().length > 600) {
+      setError("Message should not exceed 600 characters.")
       return
     }
 
@@ -60,7 +60,7 @@ function PredictionBox({ onPredictionComplete }) {
       <textarea
         placeholder="Type or paste your message here"
         value={message}
-        maxLength={300}
+        maxLength={600}
         onChange={(event) => {
           setMessage(event.target.value)
           setError("")
@@ -68,7 +68,7 @@ function PredictionBox({ onPredictionComplete }) {
       />
 
       <div className="message-info">
-        <span>{message.length}/300 characters</span>
+        <span>{message.length}/600 characters</span>
       </div>
 
       {error && (

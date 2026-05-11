@@ -27,7 +27,7 @@ function HowItWorks() {
 
         <p>
           The system follows a structured NLP and machine learning pipeline to
-          process, analyze, and classify text messages.
+          process, analyze and classify text messages.
         </p>
       </div>
 
